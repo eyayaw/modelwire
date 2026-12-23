@@ -70,8 +70,11 @@ and [Gemini context caching](https://aistudio.google.com/docs/caching).
 
 ## Decision models
 
-`SystemOne.ask(model, state, questions)` returns a dictionary with exactly one answer per question,
+`SystemOne.ask(model, state, questions)` returns `Answers`.
+Its `answers` is a dictionary with exactly one answer per question,
 each checked for its type's numeric fields.
+Its `model` names the model that answered, which can differ from an alias such as `jev-latest`,
+and its `input_tokens` counts the billable input tokens.
 For the question types and answer fields,
 see the [System One reference](https://docs.typesafe.ai/api/system-one.md).
 
@@ -90,8 +93,8 @@ POSTING = "Senior data scientist. The posting says: work from anywhere."
 
 async def main():
     async with SystemOne(os.environ["TYPESAFE_API_KEY"]) as client:
-        answers = await client.ask("jev-latest", POSTING, QUESTIONS)
-    print(answers["remote"]["noul"], answers["level"]["score"])
+        reply = await client.ask("jev-latest", POSTING, QUESTIONS)
+    print(reply.model, reply.answers["remote"]["noul"], reply.answers["level"]["score"])
 
 
 asyncio.run(main())

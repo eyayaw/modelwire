@@ -12,7 +12,16 @@ from typing import Any, Self
 
 import httpx2
 
-__all__ = ["APIError", "Anthropic", "Gemini", "OpenAI", "Reply", "ReplyError", "SystemOne"]
+__all__ = [
+    "APIError",
+    "Answers",
+    "Anthropic",
+    "Gemini",
+    "OpenAI",
+    "Reply",
+    "ReplyError",
+    "SystemOne",
+]
 
 type _JSON = dict[str, Any]
 
@@ -54,6 +63,20 @@ class Reply:
     output_tokens: int
     cache_read_tokens: int
     cache_write_tokens: int
+
+
+@dataclass(frozen=True, slots=True)
+class Answers:
+    """
+    A System One model's answers by question, and the billable input tokens.
+
+    model is the model that answered, which can differ from an alias in the request. It is None
+    when the server omits it.
+    """
+
+    answers: dict[str, dict[str, Any]]
+    model: str | None
+    input_tokens: int
 
 
 class APIError(Exception):
@@ -306,7 +329,7 @@ class SystemOne(_Client):
         model: str,
         state: str | dict[str, Any] | list[Any],
         questions: dict[str, dict[str, Any]],
-    ) -> dict[str, dict[str, Any]]:
+    ) -> Answers:
         """
         Return exactly one answer per question, each checked for its type's numeric fields.
 
@@ -316,12 +339,17 @@ class SystemOne(_Client):
         # The request and its response: https://docs.typesafe.ai/api/system-one.md
         # and the OpenAPI schema at https://api.typesafe.ai/openapi.json
         body = {"model": model, "state": state, "questions": questions}
-        answers = (await self._post("systemone", body, marker="answers"))["answers"] or {}
+        reply = await self._post("systemone", body, marker="answers")
+        answers = reply["answers"] or {}
         for name, question in questions.items():
             if not _complete(answer := answers.get(name), question):
                 kind = question.get("type")
                 raise ReplyError(f"no complete {kind} answer to {name!r}: {_quote(repr(answer))}")
-        return {name: answers[name] for name in questions}
+        return Answers(
+            answers={name: answers[name] for name in questions},
+            model=reply.get("model"),
+            input_tokens=(reply.get("usage") or {}).get("input_tokens") or 0,
+        )
 
 
 def _responses_reply(body: _JSON) -> Reply:
