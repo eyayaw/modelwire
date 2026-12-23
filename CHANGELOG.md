@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- **Breaking:** `SystemOne.ask` returns `Answers` instead of a dictionary. The dictionary is in `answers`, beside the model that answered in `model` and the billable input tokens in `input_tokens`.
+
 ## [0.2.0](https://github.com/eyayaw/modelwire/releases/tag/v0.2.0) - 2026-11-10
 
 ### Added

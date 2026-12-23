@@ -8,7 +8,7 @@ import httpx2
 import pytest
 
 import modelwire
-from modelwire import Anthropic, APIError, Gemini, OpenAI, Reply, ReplyError, SystemOne
+from modelwire import Answers, Anthropic, APIError, Gemini, OpenAI, Reply, ReplyError, SystemOne
 
 SCHEMA = {
     "type": "object",
@@ -533,8 +533,9 @@ def test_a_blank_system_prompt_is_not_sent(cls, field):
 
 def test_system_one_sends_the_state_and_questions_and_returns_only_their_answers():
     unasked = {"mood": {"type": "noul", "noul": 0.5}}
-    server = Server(httpx2.Response(200, json={"answers": ANSWERS | unasked}))
-    assert run(server, answer, SystemOne) == ANSWERS
+    body = {"model": "jev-1.14.0", "answers": ANSWERS | unasked, "usage": {"input_tokens": 280}}
+    server = Server(httpx2.Response(200, json=body))
+    assert run(server, answer, SystemOne) == Answers(ANSWERS, "jev-1.14.0", 280)
     [request] = server.requests
     assert str(request.url) == "https://api.typesafe.ai/v1/systemone"
     assert request.headers["authorization"] == "Bearer sk-test"
@@ -568,6 +569,11 @@ def test_a_missing_or_incomplete_answer_raises_reply_error(name, bad):
     response = httpx2.Response(200, content=json.dumps({"answers": answers}))
     with pytest.raises(ReplyError, match=f"^no complete {kind} answer to '{name}': "):
         run(Server(response), answer, SystemOne)
+
+
+def test_an_omitted_model_is_none_and_omitted_usage_zero():
+    server = Server(httpx2.Response(200, json={"answers": ANSWERS}))
+    assert run(server, answer, SystemOne) == Answers(ANSWERS, None, 0)
 
 
 def test_null_answers_raise_reply_error():
